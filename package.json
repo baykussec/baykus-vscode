@@ -1,0 +1,95 @@
+{
+  "name": "baykus",
+  "displayName": "Baykus",
+  "description": "Your project's Baykus findings, next to the code.",
+  "version": "0.1.0",
+  "publisher": "baykus",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/baykussec/baykus-vscode.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "main": "./out/src/extension.js",
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Baykus reads the project's git remote and sends it to your Baykus server."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "baykus.signIn",
+        "title": "Baykus: Sign In"
+      },
+      {
+        "command": "baykus.signOut",
+        "title": "Baykus: Sign Out"
+      },
+      {
+        "command": "baykus.refresh",
+        "title": "Baykus: Refresh",
+        "icon": "$(refresh)"
+      }
+    ],
+    "configuration": {
+      "title": "Baykus",
+      "properties": {
+        "baykus.serverUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Address of your Baykus server."
+        }
+      }
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "baykus.overview",
+          "name": "Baykus"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "baykus.overview",
+        "contents": "[Sign in](command:baykus.signIn) to see what Baykus knows about this project."
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "baykus.refresh",
+          "when": "view == baykus.overview",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test out/test/*.test.js",
+    "package": "npm run compile && vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/vscode": "1.90",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^7.1.2"
+  }
+}
