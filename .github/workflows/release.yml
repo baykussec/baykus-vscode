@@ -3,7 +3,7 @@ name: release
 on:
   push:
     tags: ['v*']
-  workflow_dispatch: # publish an existing release to Open VSX
+  workflow_dispatch: # publish an existing release to the stores
     inputs:
       tag:
         description: Release tag, for example v0.2.0
@@ -49,6 +49,29 @@ jobs:
         run: |
           gh release download "$TAG" --pattern '*.vsix'
           npx ovsx publish ./*.vsix --trusted-publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+
+  marketplace:
+    # Off until the trust policy is created on the Marketplace; then set the repository variable to true.
+    if: ${{ !failure() && !cancelled() && vars.MARKETPLACE_TRUSTED == 'true' }}
+    needs: release
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Publish the file that was released
+        run: |
+          gh release download "$TAG" --pattern '*.vsix'
+          npx vsce publish --oidc --packagePath ./*.vsix
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
