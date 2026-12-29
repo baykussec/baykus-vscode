@@ -13,7 +13,8 @@ The extension scans nothing on your machine and never sends your source code. It
 
 ## Get started
 1. In Baykus, open **Settings**, then **General**, find **Plugin tokens** and create a token.
-2. Install [Baykus from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=baykus.baykus). In editors that cannot use the Marketplace, download the
+2. Install [Baykus from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=baykus.baykus). Editors that use Open VSX can install
+   [Baykus from Open VSX](https://open-vsx.org/extension/baykus/baykus). Otherwise download the
    `.vsix` from [releases](https://github.com/baykussec/baykus-vscode/releases) and run **Extensions: Install from VSIX**.
 3. Run **Baykus: Sign In** and enter your server address and the token.
 
