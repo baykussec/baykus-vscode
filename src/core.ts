@@ -31,9 +31,25 @@ export interface Finding {
   panelUrl: string;
 }
 
+export interface Dependency {
+  id: string;
+  severity: string;
+  advisory: string;
+  summary: string;
+  ecosystem: string;
+  packageName: string;
+  version: string | null;
+  fixedVersions: string[];
+  direct: boolean;
+  projectPath: string;
+  panelUrl: string;
+}
+
 export interface Findings {
   findings: Finding[];
   truncated: boolean;
+  dependencies?: Dependency[]; // absent on servers before dependency support
+  dependenciesTruncated?: boolean;
 }
 
 export class ApiError extends Error {
@@ -109,7 +125,7 @@ export function level(severity: string): 'error' | 'warning' | 'info' {
   return severity === 'CRITICAL' || severity === 'HIGH' ? 'error' : severity === 'MEDIUM' ? 'warning' : 'info';
 }
 
-const TYPES: Record<string, string> = { CODE: 'Code', IAC: 'Infrastructure', SECRET: 'Secrets' };
+const TYPES: Record<string, string> = { CODE: 'Code', IAC: 'Infrastructure', SECRET: 'Secrets', DEPENDENCY: 'Dependencies' };
 
 export function scanLabel(scan: Scan): string {
   return `${TYPES[scan.type] ?? scan.type}: ${scan.critical} critical, ${scan.high} high, ${scan.medium} medium, ${scan.low} low`;
@@ -117,4 +133,45 @@ export function scanLabel(scan: Scan): string {
 
 export function scanDetail(scan: Scan): string {
   return [scan.branch, scan.commitSha?.slice(0, 8), scan.completedAt?.replace('T', ' ').slice(0, 16)].filter(Boolean).join(' · ');
+}
+
+const MANIFESTS: Record<string, string[]> = {
+  npm: ['package.json'],
+  maven: ['pom.xml', 'build.gradle', 'build.gradle.kts'],
+  pypi: ['requirements.txt', 'Pipfile', 'pyproject.toml'],
+  rust: ['Cargo.toml'],
+  go: ['go.mod'],
+  packagist: ['composer.json'],
+};
+
+export function manifestNames(ecosystem: string): string[] {
+  return MANIFESTS[ecosystem] ?? [];
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The zero-based line of a manifest that declares the package, or undefined when its name is not written there. */
+export function dependencyLine(text: string, packageName: string, ecosystem: string): number | undefined {
+  const name = escape(packageName);
+  let pattern: RegExp;
+  if (ecosystem === 'npm' || ecosystem === 'packagist') {
+    pattern = new RegExp(`"${name}"\\s*:`);
+  } else if (ecosystem === 'maven') {
+    const artifact = escape(packageName.slice(packageName.indexOf(':') + 1));
+    pattern = new RegExp(`<artifactId>\\s*${artifact}\\s*</artifactId>|["']${name}(?=[:"'])`);
+  } else if (ecosystem === 'pypi') {
+    const loose = packageName.split(/[-_.]+/).map(escape).join('[-_.]+');
+    pattern = new RegExp(`(^\\s*|["'])${loose}(?![A-Za-z0-9_.-])`, 'i');
+  } else if (ecosystem === 'rust') {
+    pattern = new RegExp(`^\\s*${name}\\s*[=.]|dependencies\\.${name}\\]`);
+  } else {
+    pattern = new RegExp(`(^|\\s)${name}\\s+v`);
+  }
+  const found = text.split('\n').findIndex((line) => !/^\s*(#|\/\/)/.test(line) && pattern.test(line));
+  return found < 0 ? undefined : found;
+}
+
+export function dependencyMessage(d: Dependency): string {
+  const fix = d.fixedVersions.length ? `fixed in ${d.fixedVersions.join(', ')}` : 'no fix available';
+  return `${[d.packageName, d.version].filter(Boolean).join(' ')}: ${[d.advisory, fix].filter(Boolean).join(', ')}. ${d.summary}`;
 }

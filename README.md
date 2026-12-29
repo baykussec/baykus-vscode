@@ -5,6 +5,8 @@ See your project's Baykus findings next to the code, in VS Code and Cursor.
 ## What it shows
 - When the project was last scanned (branch, commit, time) and its open findings by severity.
 - Code, infrastructure and secret findings on their file and line, and in the Problems panel.
+- Vulnerable direct dependencies on their manifest line (`package.json`, `pom.xml`, `requirements.txt` and others);
+  indirect ones are listed in the Baykus view.
 
 The extension scans nothing on your machine and never sends your source code. It sends the address of your git remote
 (without any user name or password) to your Baykus server to find the project. Secret values are never shown.
@@ -34,7 +36,7 @@ npm run package
 The last command writes `baykus-<version>.vsix` in the repository root. Install it with:
 
 ```bash
-code --install-extension baykus-0.1.0.vsix
+code --install-extension baykus-0.2.0.vsix
 ```
 
 ## Troubleshooting

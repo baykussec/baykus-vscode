@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { apiBase, cleanRemote, Findings, Finding, get, level, lines, Project, safePath, scanDetail, scanLabel } from './core';
+import { apiBase, cleanRemote, Dependency, dependencyLine, dependencyMessage, manifestNames, Findings, Finding, get, level, lines, Project, safePath, scanDetail, scanLabel } from './core';
 import type { GitApi, GitExtension, GitRepository } from './git';
 
 const TOKEN_KEY = 'baykus.token';
@@ -110,7 +110,7 @@ async function load(git: GitApi, repository: GitRepository, base: string, token:
     if (project.scans.length === 0) {
       return new Node(project.name, [new Node('Not scanned yet', [], undefined, project.panelUrl)]);
     }
-    const { findings, truncated } = await get<Findings>(base, token,
+    const { findings, truncated, dependencies = [], dependenciesTruncated } = await get<Findings>(base, token,
       `/plugin/v1/repositories/${encodeURIComponent(project.repositoryId)}/findings`);
     const moved = new Map<string, Promise<boolean>>();
     let missing = 0;
@@ -127,13 +127,80 @@ async function load(git: GitApi, repository: GitRepository, base: string, token:
       list.push(diagnostic(finding, await moved.get(key)!));
       found.set(file.toString(), list);
     }
+    const indirect: Node[] = [];
+    const manifests = new Map<string, Promise<Manifest | undefined>>();
+    for (const dependency of dependencies) {
+      if (!dependency.direct) {
+        indirect.push(new Node(`${dependency.packageName} ${dependency.version ?? ''}`, [],
+          [dependency.severity.toLowerCase(), dependency.advisory, dependency.projectPath].filter(Boolean).join(' · '),
+          dependency.panelUrl));
+        continue;
+      }
+      const placed = await place(repository, dependency, manifests);
+      if (!placed) {
+        missing++;
+        continue;
+      }
+      const list = found.get(placed.file.toString()) ?? [];
+      list.push(dependencyDiagnostic(dependency, placed.line));
+      found.set(placed.file.toString(), list);
+    }
     const nodes = project.scans.map((scan) => new Node(scanLabel(scan), [], scanDetail(scan), project.panelUrl));
+    if (indirect.length) {
+      const group = new Node(`Indirect dependencies (${indirect.length})`, indirect);
+      group.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
+      nodes.push(group);
+    }
     if (missing) nodes.push(new Node(`${missing} findings are in files you do not have`, [], undefined, project.panelUrl));
-    if (truncated) nodes.push(new Node('Only the most severe findings are listed', [], undefined, project.panelUrl));
+    if (truncated || dependenciesTruncated) nodes.push(new Node('Only the most severe findings are listed', [], undefined, project.panelUrl));
     return new Node(project.name, nodes);
   } catch (error) {
     return new Node(folder, [new Node((error as Error).message)]);
   }
+}
+
+interface Manifest {
+  file: vscode.Uri;
+  text: string;
+}
+
+/** The manifest line of a direct dependency; the top of the first manifest when its name is not written in any. */
+async function place(repository: GitRepository, dependency: Dependency, cache: Map<string, Promise<Manifest | undefined>>) {
+  const folder = dependency.projectPath ? safePath(dependency.projectPath) : [];
+  if (!folder) return undefined;
+  let first: vscode.Uri | undefined;
+  for (const name of manifestNames(dependency.ecosystem)) {
+    const file = vscode.Uri.joinPath(repository.rootUri, ...folder, name);
+    const key = file.toString();
+    if (!cache.has(key)) cache.set(key, read(file));
+    const manifest = await cache.get(key)!;
+    if (!manifest) continue;
+    first ??= file;
+    const line = dependencyLine(manifest.text, dependency.packageName, dependency.ecosystem);
+    if (line !== undefined) return { file, line };
+  }
+  return first && { file: first, line: 0 };
+}
+
+async function read(file: vscode.Uri): Promise<Manifest | undefined> {
+  try {
+    return { file, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(file)) };
+  } catch {
+    return undefined;
+  }
+}
+
+function dependencyDiagnostic(dependency: Dependency, line: number): vscode.Diagnostic {
+  const result = new vscode.Diagnostic(new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER),
+    dependencyMessage(dependency), severityOf(dependency.severity));
+  result.source = 'Baykus';
+  result.code = { value: dependency.advisory || dependency.packageName, target: vscode.Uri.parse(dependency.panelUrl) };
+  return result;
+}
+
+function severityOf(severity: string): vscode.DiagnosticSeverity {
+  return { error: vscode.DiagnosticSeverity.Error, warning: vscode.DiagnosticSeverity.Warning,
+    info: vscode.DiagnosticSeverity.Information }[level(severity)];
 }
 
 async function exists(file: vscode.Uri): Promise<boolean> {
@@ -156,10 +223,8 @@ async function changedSince(repository: GitRepository, commit: string | null, fi
 
 function diagnostic(finding: Finding, moved: boolean): vscode.Diagnostic {
   const [start, end] = lines(finding);
-  const severity = { error: vscode.DiagnosticSeverity.Error, warning: vscode.DiagnosticSeverity.Warning,
-    info: vscode.DiagnosticSeverity.Information }[level(finding.severity)];
   const note = moved ? ' (the file changed since the scan; the line may have moved)' : '';
-  const result = new vscode.Diagnostic(new vscode.Range(start, 0, end, Number.MAX_SAFE_INTEGER), finding.title + note, severity);
+  const result = new vscode.Diagnostic(new vscode.Range(start, 0, end, Number.MAX_SAFE_INTEGER), finding.title + note, severityOf(finding.severity));
   result.source = 'Baykus';
   result.code = { value: finding.ruleId, target: vscode.Uri.parse(finding.panelUrl) };
   return result;
