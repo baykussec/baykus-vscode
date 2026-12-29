@@ -13,7 +13,8 @@ The extension scans nothing on your machine and never sends your source code. It
 
 ## Get started
 1. In Baykus, open **Settings**, then **General**, find **Plugin tokens** and create a token.
-2. Build the `.vsix` from source (see below) and install it. There is no published release yet.
+2. Download the `.vsix` from this repository's [releases](https://github.com/baykussec/baykus-vscode/releases) and run
+   **Extensions: Install from VSIX**.
 3. Run **Baykus: Sign In** and enter your server address and the token.
 
 Use **Baykus: Refresh** after a new scan and **Baykus: Sign Out** to remove the token.
