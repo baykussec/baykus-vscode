@@ -10,8 +10,8 @@ The extension scans nothing on your machine and never sends your source code. It
 (without any user name or password) to your Baykus server to find the project. Secret values are never shown.
 
 ## Get started
-1. In Baykus, open **Settings**, then **Plugin tokens**, and create a token.
-2. Install the `.vsix` from this repository's releases: **Extensions: Install from VSIX**.
+1. In Baykus, open **Settings**, then **General**, find **Plugin tokens** and create a token.
+2. Build the `.vsix` from source (see below) and install it. There is no published release yet.
 3. Run **Baykus: Sign In** and enter your server address and the token.
 
 Use **Baykus: Refresh** after a new scan and **Baykus: Sign Out** to remove the token.
@@ -21,9 +21,11 @@ Use **Baykus: Refresh** after a new scan and **Baykus: Sign Out** to remove the 
 - **Problems panel:** every finding with its file and line. Click the rule name to open the finding in Baykus.
 
 ## How to build from source
-You need Node.js 22 or newer.
+You need git and Node.js 22 or newer.
 
 ```bash
+git clone https://github.com/baykussec/baykus-vscode.git
+cd baykus-vscode
 npm ci
 npm test
 npm run package
