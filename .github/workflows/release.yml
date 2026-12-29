@@ -23,3 +23,25 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" ./*.vsix --verify-tag --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md."
         env:
           GH_TOKEN: ${{ github.token }}
+
+  open-vsx:
+    # Off until the trusted publisher is registered on open-vsx.org; then set the repository variable to true.
+    if: vars.OPEN_VSX_TRUSTED == 'true'
+    needs: release
+    runs-on: ubuntu-latest
+    environment: open-vsx
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Publish the file that was released
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern '*.vsix'
+          npx ovsx publish ./*.vsix --trusted-publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
